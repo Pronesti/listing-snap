@@ -6,6 +6,8 @@ struct MainView: View {
     @State private var isAdding = false
     @State private var filter = ListingFilter()
     @AppStorage("grouping") private var grouping = Grouping.none
+    @AppStorage("sortKey") private var sortKey = SortKey.added
+    @AppStorage("sortAscending") private var sortAscending = true
 
     var body: some View {
         NavigationStack {
@@ -19,7 +21,7 @@ struct MainView: View {
                         Button("Add Listings") { isAdding = true }
                     }
                 } else {
-                    let shown = model.listings.filter(filter.matches)
+                    let shown = sortKey.sorted(model.listings.filter(filter.matches), ascending: sortAscending)
                     VStack(spacing: 0) {
                         FilterBar(filter: $filter, listings: model.listings, shown: shown.count)
                         if shown.isEmpty {
@@ -39,6 +41,21 @@ struct MainView: View {
             .navigationTitle("Listings")
             .searchable(text: $filter.search, placement: .toolbar, prompt: "Address or title")
             .toolbar {
+                Menu {
+                    Picker("Sort By", selection: $sortKey) {
+                        ForEach(SortKey.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.inline)
+                    Picker("Order", selection: $sortAscending) {
+                        Text(sortKey.directions.ascending).tag(true)
+                        Text(sortKey.directions.descending).tag(false)
+                    }
+                    .pickerStyle(.inline)
+                } label: {
+                    Label("Sorted by \(sortKey.rawValue)", systemImage: "arrow.up.arrow.down")
+                        .labelStyle(.titleAndIcon)
+                }
+                .help("Sort listings")
                 Menu {
                     Picker("Group By", selection: $grouping) {
                         ForEach(Grouping.allCases) { Text($0.rawValue).tag($0) }
@@ -111,7 +128,13 @@ private struct ListingCard: View {
                     .clipped()
                     .overlay(alignment: .topLeading) { StatusBadge(model: model, tracked: tracked).padding(10) }
                 VStack(alignment: .leading, spacing: 6) {
-                    PriceText(tracked: tracked).font(.title2.bold())
+                    HStack(alignment: .firstTextBaseline) {
+                        PriceText(tracked: tracked).font(.title2.bold())
+                        Spacer(minLength: 8)
+                        if let perArea = tracked.pricePerAreaText {
+                            Text(perArea).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    }
                     Group {
                         if let change = tracked.priceChange {
                             PriceChangeText(change: change)
@@ -120,7 +143,7 @@ private struct ListingCard: View {
                         }
                     }
                     .font(.callout)
-                    Text(tracked.factsLine ?? " ").foregroundStyle(.secondary)
+                    Text(tracked.factsLine ?? " ").foregroundStyle(.secondary).lineLimit(1).help(tracked.factsLine ?? "")
                     Text(tracked.address)
                         .lineLimit(2, reservesSpace: true)
                         .multilineTextAlignment(.leading)

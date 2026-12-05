@@ -120,3 +120,52 @@ enum Grouping: String, CaseIterable, Identifiable {
         }
     }
 }
+
+extension TrackedListing {
+    /// E.g. "USD 2.651/m²".
+    var pricePerAreaText: String? {
+        pricePerArea.map { Price(amount: $0.rounded(), currency: details?.price?.currency).formatted + "/m²" }
+    }
+
+    var pricePerArea: Double? {
+        guard let amount = details?.price?.amount, let area = facts?.totalArea, area > 0 else { return nil }
+        return amount / area
+    }
+}
+
+enum SortKey: String, CaseIterable, Identifiable {
+    case added = "Date Added", price = "Price", pricePerArea = "Price per m²", area = "Area", priceChange = "Price Change"
+    var id: Self { self }
+
+    /// The menu's wording for ascending and descending order.
+    var directions: (ascending: String, descending: String) {
+        switch self {
+        case .added: return ("Oldest First", "Newest First")
+        case .price, .pricePerArea: return ("Lowest First", "Highest First")
+        case .area: return ("Smallest First", "Largest First")
+        case .priceChange: return ("Biggest Drop First", "Biggest Rise First")
+        }
+    }
+
+    private func value(of tracked: TrackedListing) -> Double? {
+        switch self {
+        case .added: return tracked.listing.addedAt.timeIntervalSince1970
+        case .price: return tracked.details?.price?.amount
+        case .pricePerArea: return tracked.pricePerArea
+        case .area: return tracked.facts?.totalArea
+        case .priceChange: return tracked.priceChange?.fraction
+        }
+    }
+
+    /// Listings without the value go last either way; ties keep the order they were added.
+    func sorted(_ listings: [TrackedListing], ascending: Bool) -> [TrackedListing] {
+        listings.sorted { a, b in
+            switch (value(of: a), value(of: b)) {
+            case let (x?, y?) where x != y: return ascending ? x < y : x > y
+            case (_?, nil): return true
+            case (nil, _?): return false
+            default: return a.id < b.id
+            }
+        }
+    }
+}

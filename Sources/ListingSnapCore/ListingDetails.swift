@@ -4,6 +4,11 @@ public struct Price: Equatable {
     public let amount: Double
     public let currency: String?
 
+    public init(amount: Double, currency: String?) {
+        self.amount = amount
+        self.currency = currency
+    }
+
     /// E.g. `USD 135.000`.
     public var formatted: String {
         let number = amount.formatted(.number.locale(Locale(identifier: "es_AR")))
