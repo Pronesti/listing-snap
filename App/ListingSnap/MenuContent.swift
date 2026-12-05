@@ -5,9 +5,9 @@ struct MenuContent: View {
 
     var body: some View {
         Text(status)
+        Button("Open ListingSnap") { model.showWindow() }
         Button("Check All Now") { model.checkNow(model.listings.map(\.listing)) }
             .disabled(model.listings.isEmpty)
-        Button("Open ListingSnap") { model.showWindow() }
         Divider()
         if model.notificationsAreOff {
             Button("Notifications Are Off…") { model.openNotificationSettings() }
