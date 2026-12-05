@@ -26,6 +26,29 @@ The app is signed for this Mac only, without a developer certificate, so it isn'
 
 Closing the window doesn't stop the checks. To quit, use **Quit ListingSnap** in the menu.
 
+## Browsing listings
+
+The window shows a card per listing with its photo, price, price per m², the latest price change, key facts (rooms, bedrooms, area, parking) and address. Click a card for its photo gallery and check history.
+
+### Filters
+
+The row of buttons above the listings narrows what's shown:
+
+- **Type, Neighborhood, Rooms, Bedrooms, Site, Status, Price Change:** pick one or more values. Only values that occur in your listings are offered, each with how many listings have it.
+- **Price, Area:** set a minimum, a maximum or both. Listings that don't state the value are hidden while a range is set.
+- **Search** (in the toolbar) matches the address or title, ignoring accents.
+
+A count such as "8 of 12" shows how many listings match; **Clear** removes every filter. Filters reset when the app restarts, so a forgotten filter can't hide listings.
+
+### Grouping and sorting
+
+- **Group by…** splits the listings into sections by neighborhood, type, rooms, site or status, with a count for each.
+- **Sorted by…** orders them by date added, price, price per m², area or price change, in either direction. Listings missing the value go last. With grouping on, listings are sorted within each group.
+
+Both choices are remembered.
+
+The facts come from what each site states, read the same way for both: MercadoLibre's characteristics table and Zonaprop's feature list. Price per m² uses the total area.
+
 ## How checking works
 
 - Each listing is checked once a day. Checks missed while the Mac was asleep or the app was closed run soon after it wakes or opens.
@@ -63,6 +86,7 @@ open path/to/ListingSnap.app --args -dataFolder /path/to/test-data
   - `Extractors.swift`: the JavaScript that reads each site's page. Update the selectors here when a site changes its markup.
   - `Site.swift`: per-site URL rules, ended-listing and bot-check detection.
   - `Checker.swift`: the check queue and what counts as a change.
+  - `ListingFacts.swift`: reads type, neighborhood, rooms and areas from either site, for filters, grouping and sorting.
 - `App/ListingSnap/`: the SwiftUI app.
 - `Sources/ListingSnapCLI/`: the command-line tool.
 - `Tests/`: tests for the core.
