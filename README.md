@@ -1,0 +1,74 @@
+# ListingSnap
+
+A macOS menu-bar app that tracks property listings on Zonaprop and MercadoLibre (Argentina). Once a day it opens each listing in a hidden web view and records the date. When the listing's details change, it also saves a full-page screenshot and shows what changed. A listing that ends counts as a change.
+
+## Requirements
+
+- macOS 14 or later
+- Xcode, with its license accepted: open Xcode once and click **Agree**, or run `sudo xcodebuild -license`
+
+## Build and install
+
+```sh
+./install.sh
+```
+
+This builds a Release copy and installs it as `~/Applications/ListingSnap.app`, quitting any copy that is running. Run it again to update after pulling changes. Your listings and screenshots are kept.
+
+The app is signed for this Mac only, without a developer certificate, so it isn't meant to be copied to other Macs.
+
+## First run
+
+1. Open ListingSnap from `~/Applications` or Spotlight. A house icon appears in the menu bar; the app has no Dock icon.
+2. Click **+** and paste listing URLs, one per line. Each new listing is checked right away.
+3. In the menu-bar menu, turn on **Start at Login**, so daily checks continue after a restart.
+4. Allow notifications when macOS asks, so you hear about changes. If you missed the prompt, the menu shows **Notifications Are Off…**, which opens System Settings.
+
+Closing the window doesn't stop the checks. To quit, use **Quit ListingSnap** in the menu.
+
+## How checking works
+
+- Each listing is checked once a day. Checks missed while the Mac was asleep or the app was closed run soon after it wakes or opens.
+- Page loads are spaced 20–60 seconds apart.
+- A listing counts as changed when its details (price, description, features, photos and so on) differ from the last recorded version. View counts and "published N days ago" are ignored.
+- If a site asks you to prove you're human, a window appears so you can complete the check. If you don't, that site's other listings are skipped for that run.
+- A failed check is retried after 4 hours.
+
+## Where data is kept
+
+`~/Library/Application Support/ListingSnap/`:
+
+- `listings.sqlite`: listings and their check history
+- `Screenshots/<listing>/`: full-page screenshots, plus a `Photos/` folder with the listing's photos
+
+Removing a listing in the app deletes its photos and history, and moves its screenshots to the Trash.
+
+## Development
+
+| Task | Command |
+|---|---|
+| Edit and run the app | Open `App/ListingSnap.xcodeproj` in Xcode and press ⌘R |
+| Run the tests | `swift test` |
+| Check listings from the terminal | `swift run ListingSnapCLI <listing url> ...` (history goes to `./output/data`) |
+
+To run the app on separate data, so testing doesn't touch your real history:
+
+```sh
+open path/to/ListingSnap.app --args -dataFolder /path/to/test-data
+```
+
+### Layout
+
+- `Sources/ListingSnapCore/`: capture, change detection and storage, shared by the app and the command-line tool.
+  - `Extractors.swift`: the JavaScript that reads each site's page. Update the selectors here when a site changes its markup.
+  - `Site.swift`: per-site URL rules, ended-listing and bot-check detection.
+  - `Checker.swift`: the check queue and what counts as a change.
+- `App/ListingSnap/`: the SwiftUI app.
+- `Sources/ListingSnapCLI/`: the command-line tool.
+- `Tests/`: tests for the core.
+
+## Known limits
+
+- For ordinary MercadoLibre listings, only the 5 photos on the main page are saved.
+- Detecting paused MercadoLibre listings, checks while the screen is locked, and daily runs of many listings haven't been tested.
+- Automated access may be against the sites' terms of service. The app is meant for low-volume personal use.
