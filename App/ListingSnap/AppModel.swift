@@ -33,7 +33,7 @@ struct TrackedListing: Identifiable {
 final class AppModel {
     /// How often to look for listings that are due. Also how soon a check missed
     /// while the Mac slept is caught up.
-    private static let dueInterval: Duration = .seconds(300)
+    private static let dueInterval: Duration = .seconds(60)
 
     let store: Store
     let checker: Checker
@@ -43,6 +43,16 @@ final class AppModel {
     /// True when the user, or macOS, has turned this app's notifications off.
     private(set) var notificationsAreOff = false
     var selection: Listing.ID?
+    /// When listings are checked automatically.
+    var schedule = CheckSchedule(rawValue: UserDefaults.standard.string(forKey: "schedule") ?? "") ?? .dailyAt9 {
+        didSet {
+            UserDefaults.standard.set(schedule.rawValue, forKey: "schedule")
+            checkDue()
+        }
+    }
+
+    /// Listings checked or waiting to be, in the current run.
+    var checksLeft: Int { checker.queue.count + (checker.current == nil ? 0 : 1) }
     var error: String?
 
     @ObservationIgnored private let network = NWPathMonitor()
@@ -120,7 +130,7 @@ final class AppModel {
     private func checkDue() {
         // Offline, every listing would fail and wait hours for its next try.
         guard network.currentPath.status == .satisfied else { return }
-        attempt { checker.enqueue(try checker.due()) }
+        attempt { checker.enqueue(try checker.due(on: schedule)) }
         run()
     }
 

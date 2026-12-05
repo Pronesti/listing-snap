@@ -21,7 +21,6 @@ struct MainView: View {
                         Button("Add Listings") { isAdding = true }
                     }
                 } else {
-                    let shown = sortKey.sorted(model.listings.filter(filter.matches), ascending: sortAscending)
                     VStack(spacing: 0) {
                         FilterBar(filter: $filter, listings: model.listings, shown: shown.count)
                         if shown.isEmpty {
@@ -41,6 +40,15 @@ struct MainView: View {
             .navigationTitle("Listings")
             .searchable(text: $filter.search, placement: .toolbar, prompt: "Address or title")
             .toolbar {
+                if model.checksLeft > 0 {
+                    ProgressView()
+                        .controlSize(.small)
+                        .help("Checking, \(model.checksLeft) left")
+                        .accessibilityLabel("Checking, \(model.checksLeft) left")
+                }
+                Button("Check Now", systemImage: "arrow.clockwise") { model.checkNow(shown.map(\.listing)) }
+                    .disabled(shown.isEmpty)
+                    .help(filter.isActive ? "Check the listings shown" : "Check all listings")
                 Menu {
                     Picker("Sort By", selection: $sortKey) {
                         ForEach(SortKey.allCases) { Text($0.rawValue).tag($0) }
@@ -87,6 +95,10 @@ struct MainView: View {
 }
 
 extension MainView {
+    private var shown: [TrackedListing] {
+        sortKey.sorted(model.listings.filter(filter.matches), ascending: sortAscending)
+    }
+
     private func grid(_ listings: [TrackedListing]) -> some View {
         ScrollView {
             LazyVGrid(

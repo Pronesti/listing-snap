@@ -238,20 +238,41 @@ private func reading(price: Int) -> PageReading {
         #expect(try store.listings().count == 1)
     }
 
-    @Test func dueOncePerDayAndRetriesFailuresLater() throws {
+    private var utc: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt
-        let morning = Date(timeIntervalSince1970: 1_000 * 86_400 + 8 * 3600)
+        return calendar
+    }
+
+    /// Day 1000 at the given hour, UTC.
+    private func at(_ hours: Double) -> Date { Date(timeIntervalSince1970: 1_000 * 86_400 + hours * 3600) }
+
+    @Test func dueAtTheScheduledTimeAndRetriesFailuresLater() throws {
         func isDue(_ hours: Double) throws -> Bool {
-            try !checker.due(at: morning + hours * 3600, calendar: calendar).isEmpty
+            try !checker.due(on: .dailyAt9, at: at(hours), calendar: utc).isEmpty
         }
         let listing = try store.add(zonaprop)
-        #expect(try isDue(0))
-        try store.recordFailure("offline", of: listing, at: morning)
-        #expect(try !isDue(1))
-        #expect(try isDue(5))
-        try store.recordUnchanged(listing, at: morning + 5 * 3600)
-        #expect(try !isDue(6))
-        #expect(try isDue(20))
+        #expect(try isDue(8), "never checked")
+        try store.recordUnchanged(listing, at: at(8))
+        #expect(try !isDue(8.5))
+        #expect(try isDue(9), "9 AM came after the last check")
+        try store.recordFailure("offline", of: listing, at: at(9))
+        #expect(try !isDue(10))
+        #expect(try isDue(13))
+        try store.recordUnchanged(listing, at: at(13))
+        #expect(try !isDue(23) && !isDue(24 + 8.9))
+        #expect(try isDue(24 + 9))
+        #expect(try isDue(24 * 3), "catches up after days asleep")
+    }
+
+    @Test func twiceADayAndManualSchedules() throws {
+        let listing = try store.add(zonaprop)
+        try store.recordUnchanged(listing, at: at(10))
+        #expect(try checker.due(on: .twiceDailyAt9, at: at(20.9), calendar: utc).isEmpty)
+        #expect(try !checker.due(on: .twiceDailyAt9, at: at(21), calendar: utc).isEmpty)
+        #expect(try checker.due(on: .manual, at: at(24 * 5), calendar: utc).isEmpty)
+        #expect(CheckSchedule.twiceDailyAt9.nextTime(after: at(21), calendar: utc) == at(24 + 9))
+        #expect(CheckSchedule.dailyAt6.nextTime(after: at(5), calendar: utc) == at(6))
+        #expect(CheckSchedule.manual.nextTime(after: at(5), calendar: utc) == nil)
     }
 }

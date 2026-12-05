@@ -112,12 +112,16 @@ public final class Checker {
         if case .listing(let title, _, _) = reading { try store.setTitle(title, of: listing) }
     }
 
-    /// Listings with no successful check today, leaving out those that failed recently.
-    public func due(at now: Date = Date(), calendar: Calendar = .current) throws -> [Listing] {
-        try store.listings().filter { listing in
+    /// Listings with no successful check since the last scheduled time, leaving
+    /// out those that failed recently. A time missed while the Mac slept or the
+    /// app was closed is caught up as soon as this is asked again.
+    public func due(
+        on schedule: CheckSchedule, at now: Date = Date(), calendar: Calendar = .current
+    ) throws -> [Listing] {
+        guard let scheduled = schedule.previousTime(before: now, calendar: calendar) else { return [] }
+        return try store.listings().filter { listing in
             let checks = try store.checks(of: listing)
-            if let success = checks.first(where: { $0.outcome != .failed }),
-               calendar.isDate(success.date, inSameDayAs: now) { return false }
+            if let success = checks.first(where: { $0.outcome != .failed }), success.date >= scheduled { return false }
             if let last = checks.first, last.outcome == .failed,
                now.timeIntervalSince(last.date) < Self.retryAfter { return false }
             return true

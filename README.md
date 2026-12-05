@@ -51,7 +51,9 @@ The facts come from what each site states, read the same way for both: MercadoLi
 
 ## How checking works
 
-- Each listing is checked once a day. Checks missed while the Mac was asleep or the app was closed run soon after it wakes or opens.
+- Choose when listings are checked under **Check Listings** in the menu-bar menu: every day at 6 AM, every day at 9 AM (the default), twice a day at 9 AM and 9 PM, or only when you check manually. The menu shows when the next check is.
+- A check missed while the Mac was asleep or the app was closed runs soon after it wakes or opens.
+- To check now, use **Check All Now** in the menu, or the refresh button in the window's toolbar, which checks the listings currently shown (only the ones matching your filters, if any are set).
 - Page loads are spaced 20–60 seconds apart.
 - A listing counts as changed when its details (price, description, features, photos and so on) differ from the last recorded version. View counts and "published N days ago" are ignored.
 - If a site asks you to prove you're human, a window appears so you can complete the check. If you don't, that site's other listings are skipped for that run.
