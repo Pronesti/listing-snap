@@ -56,4 +56,20 @@ enum Scripts {
         } while (Date.now() < deadline);
         return pending;
         """
+
+    /// Clicks the button matching `selector`, if there is one.
+    static let click = """
+        const button = document.querySelector(selector);
+        if (button) button.click();
+        return Boolean(button);
+        """
+
+    /// Jumps CSS animations and transitions to their end. They never advance
+    /// while the window is hidden, which would leave fading-in text invisible.
+    static let finishAnimations = """
+        for (const animation of document.getAnimations()) {
+            try { animation.finish(); } catch { animation.cancel(); }
+        }
+        return true;
+        """
 }

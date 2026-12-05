@@ -38,10 +38,6 @@ enum Extractors {
 
         """#
 
-    static let generic = #"""
-        return JSON.stringify({ page, listing: null, volatile: null, jsonLd });
-        """#
-
     static let zonaprop = #"""
         // "venta USD 135.000": the operation is the outer span, the amount the inner one.
         const prices = [...document.querySelectorAll('.price-container-property .price-item-container')]
