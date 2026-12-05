@@ -2,7 +2,7 @@ import Foundation
 
 /// The sites the app can track. Everything site-specific hangs off this type
 /// and `Extractors`.
-public enum Site: String, CaseIterable {
+public enum Site: String, CaseIterable, Comparable {
     case zonaprop
     case mercadolibre
 
@@ -12,6 +12,8 @@ public enum Site: String, CaseIterable {
         case .mercadolibre: return "MercadoLibre"
         }
     }
+
+    public static func < (a: Site, b: Site) -> Bool { a.name < b.name }
 
     public init?(url: URL) {
         guard let host = url.host?.lowercased(),

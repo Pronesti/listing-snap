@@ -11,8 +11,62 @@ import Foundation
 /// Selectors live here so a markup change on one site is a one-place fix.
 /// They were written against pages captured on 2026-12-04.
 enum Extractors {
+    /// Parses the JSON object or array starting at `source[start]` by matching
+    /// brackets, so it can be read out of a larger script.
+    static let jsonAt = #"""
+        const jsonAt = (source, start) => {
+            let depth = 0, inString = false, escaped = false;
+            for (let i = start; i < source.length; i++) {
+                const char = source[i];
+                if (inString) {
+                    if (escaped) escaped = false;
+                    else if (char === '\\') escaped = true;
+                    else if (char === '"') inString = false;
+                    continue;
+                }
+                if (char === '"') inString = true;
+                else if (char === '[' || char === '{') depth++;
+                else if (char === ']' || char === '}') {
+                    depth--;
+                    if (depth === 0) {
+                        try { return JSON.parse(source.slice(start, i + 1)); } catch { return null; }
+                    }
+                }
+            }
+            return null;
+        };
+
+        """#
+
+    /// MercadoLibre's ordinary listings show 5 photos and load the rest into a
+    /// gallery when one is clicked. This requests that gallery, as the click
+    /// would, and returns its photo URLs, or null. Developments show every
+    /// photo on the page and have no such gallery.
+    static let mercadolibreGallery = jsonAt + #"""
+        const source = [...document.scripts].map(script => script.textContent).join('\n');
+        const link = source.match(/vis-modals(?:\/|\\u002F)gallery(?:\/|\\u002F)(MLA\d+)/);
+        if (!link) return null;
+        try {
+            const response = await fetch(`/vis-modals/gallery/${link[1]}`, {
+                credentials: 'include',
+                signal: AbortSignal.timeout(20000),
+            });
+            if (!response.ok) return null;
+            const html = await response.text();
+            const tabs = html.match(/"tabs"\s*:\s*(?=\[)/);
+            if (!tabs) return null;
+            const pictures = (jsonAt(html, tabs.index + tabs[0].length) || []).find(tab => tab.id === 'pictures');
+            const urls = pictures
+                ? pictures.multimedia.flatMap(group => group.elements || []).map(item => item.src_high || item.src)
+                : [];
+            return urls.length ? [...new Set(urls.filter(Boolean))] : null;
+        } catch {
+            return null;
+        }
+        """#
+
     /// Helpers shared by all sites.
-    static let common = #"""
+    static let common = jsonAt + #"""
         const clean = value => (value || '').replace(/\s+/g, ' ').trim();
         const text = (selector, root = document) => {
             const node = root.querySelector(selector);
@@ -61,30 +115,10 @@ enum Extractors {
             const match = infoScript.match(new RegExp(`'${key}'\\s*:\\s*'([^']*)'`));
             return match ? match[1] : null;
         };
-        // Reads the JSON object or array that follows `'key':` by matching brackets.
+        // Reads the JSON object or array that follows `'key':`.
         const jsonValue = key => {
             const match = infoScript.match(new RegExp(`'${key}'\\s*:\\s*(?=[\\[{])`));
-            if (!match) return null;
-            const start = match.index + match[0].length;
-            let depth = 0, inString = false, escaped = false;
-            for (let i = start; i < infoScript.length; i++) {
-                const char = infoScript[i];
-                if (inString) {
-                    if (escaped) escaped = false;
-                    else if (char === '\\') escaped = true;
-                    else if (char === '"') inString = false;
-                    continue;
-                }
-                if (char === '"') inString = true;
-                else if (char === '[' || char === '{') depth++;
-                else if (char === ']' || char === '}') {
-                    depth--;
-                    if (depth === 0) {
-                        try { return JSON.parse(infoScript.slice(start, i + 1)); } catch { return null; }
-                    }
-                }
-            }
-            return null;
+            return match ? jsonAt(infoScript, match.index + match[0].length) : null;
         };
 
         const priceData = (jsonValue('pricesData') || []).flatMap(entry =>
@@ -192,6 +226,8 @@ enum Extractors {
             description: text('.ui-pdp-description__content'),
             photoCount: totalMatch ? Number(totalMatch[1]) : photos.length,
             photos,
+            // Passed in by the app; see `mercadolibreGallery`.
+            ...(Array.isArray(gallery) && gallery.length ? { gallery } : {}),
         };
         const volatile = {
             published: subtitleParts.find(isAge) || null,

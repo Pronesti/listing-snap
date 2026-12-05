@@ -14,8 +14,11 @@ public struct Price: Equatable {
 /// The fields worth showing at a glance, whichever site they came from.
 public struct ListingDetails: Equatable {
     public let address: String?
+    /// The full gallery when the site has one, otherwise the photos on the listing's page.
     public let photos: [URL]
     public let price: Price?
+    public let facts: ListingFacts
+    let hasGallery: Bool
 
     init(fields: Data) {
         let json = (try? JSONSerialization.jsonObject(with: fields)) as? [String: Any] ?? [:]
@@ -26,7 +29,11 @@ public struct ListingDetails: Equatable {
             .map(\.element).joined(separator: ", ")
         self.address = address.isEmpty ? nil : address
 
-        photos = (json["photos"] as? [String] ?? []).compactMap(URL.init).filter { $0.scheme == "https" }
+        let gallery = json["gallery"] as? [String] ?? []
+        hasGallery = !gallery.isEmpty
+        photos = (hasGallery ? gallery : json["photos"] as? [String] ?? []).compactMap(URL.init).filter { $0.scheme == "https" }
+
+        facts = ListingFacts(json: json, address: self.address)
 
         let source = (json["priceData"] as? [[String: Any]])?.first ?? json
         price = ((source["amount"] ?? source["price"]) as? NSNumber).map {

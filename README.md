@@ -69,6 +69,6 @@ open path/to/ListingSnap.app --args -dataFolder /path/to/test-data
 
 ## Known limits
 
-- For ordinary MercadoLibre listings, only the 5 photos on the main page are saved.
+- For ordinary MercadoLibre listings, the full photo gallery is saved and shown, but a change is only flagged when one of the 5 photos on the listing's main page changes. Loading the gallery takes one extra request per check.
 - Detecting paused MercadoLibre listings, checks while the screen is locked, and daily runs of many listings haven't been tested.
 - Automated access may be against the sites' terms of service. The app is meant for low-volume personal use.

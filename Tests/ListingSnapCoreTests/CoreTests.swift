@@ -53,6 +53,41 @@ private func reading(price: Int) -> PageReading {
         #expect(details.price == nil)
     }
 
+    @Test func galleryIsKeptButNotCompared() throws {
+        func reading(_ listing: String) throws -> PageReading {
+            try #require(PageReading.listing(fromExtractor: #"{"listing":{"title":"Casa",\#(listing)}}"#))
+        }
+        let page = try reading(#""photos":["https://a/1.jpg"]"#)
+        let withGallery = try reading(#""photos":["https://a/1.jpg"],"gallery":["https://a/1.jpg","https://a/2.jpg"]"#)
+        #expect(page.fingerprint == withGallery.fingerprint)
+        // Same fingerprint as a reading recorded before galleries existed.
+        #expect(page.fingerprint == PageReading.listing(title: "Casa", fields: try #require(page.fields)).fingerprint)
+        #expect(ListingDetails(fields: try #require(withGallery.fields)).photos.count == 2)
+    }
+
+    /// Field shapes as extracted on 2026-12-05.
+    @Test func readsTheSameFactsFromBothSites() {
+        let mercadolibre = ListingDetails(fields: Data(#"""
+            {"subtitle":"Departamento en Venta","address":"Larrazabal Al 100, Liniers, Capital Federal, Capital Federal",
+             "specs":{"Ambientes":"2","Dormitorios":"1","Baños":"1","Cocheras":"0",
+                      "Superficie total":"1.043,5 m²","Superficie cubierta":"37 m²"}}
+            """#.utf8)).facts
+        let zonaprop = ListingDetails(fields: Data(#"""
+            {"summary":"Casa · 138m² · 4 ambientes · 1 cochera","address":"Bernaldes 1413, Monte Castro, Capital Federal",
+             "priceData":[{"amount":120000,"currency":"USD","operation":"venta"}],
+             "features":["208 m² tot.","138 m² cub.","4 amb.","2 baños","3 dorm."],
+             "structured":{"rooms":4,"bedrooms":3,"floorSize":208}}
+            """#.utf8)).facts
+        #expect(mercadolibre == ListingFacts(
+            propertyType: "Departamento", operation: "Venta", neighborhood: "Liniers", rooms: 2, bedrooms: 1,
+            bathrooms: 1, parking: 0, totalArea: 1043.5, coveredArea: 37
+        ))
+        #expect(zonaprop == ListingFacts(
+            propertyType: "Casa", operation: "Venta", neighborhood: "Monte Castro", rooms: 4, bedrooms: 3,
+            bathrooms: 2, parking: 0, totalArea: 208, coveredArea: 138
+        ))
+    }
+
     @Test func reportsChangedFields() {
         let changes = FieldChange.between(
             Data(#"{"price":140,"specs":{"Baños":"1"},"features":["a"]}"#.utf8),
@@ -142,6 +177,20 @@ private func reading(price: Int) -> PageReading {
         let change = try #require(try store.checks(of: listing).priceChange)
         #expect(change.old.amount == 150 && change.new.amount == 140 && change.date == day(2))
         #expect(change.fraction == -10.0 / 150)
+    }
+
+    @Test func unchangedCheckSavesANewGalleryButNeverDropsOne() async throws {
+        let listing = try store.add(mercadolibre)
+        func reading(_ gallery: String) -> PageReading {
+            PageReading.listing(fromExtractor: #"{"listing":{"title":"Casa","price":1\#(gallery)}}"#)!
+        }
+        func photos() throws -> Int { try store.currentVersion(of: listing)?.details?.photos.count ?? -1 }
+        try await checker.record(reading(""), of: listing) { Data() }
+        try await checker.record(reading(#","gallery":["https://a/1.jpg","https://a/2.jpg"]"#), of: listing) { Data() }
+        #expect(try photos() == 2)
+        try await checker.record(reading(""), of: listing) { Data() }
+        #expect(try photos() == 2)
+        #expect(try store.checks(of: listing).map(\.outcome) == [.unchanged, .unchanged, .first])
     }
 
     @Test func removingAListingDuringItsCheckLeavesNothingBehind() async throws {

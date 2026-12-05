@@ -4,7 +4,8 @@ import Foundation
 /// What a listing page said when it was loaded.
 public enum PageReading: Equatable {
     /// The listing is online. `fields` is the JSON of its `listing` fields.
-    case listing(title: String, fields: Data)
+    /// `fingerprint` covers the fields except `gallery`; nil means all of them.
+    case listing(title: String, fields: Data, fingerprint: String? = nil)
     /// The site says the listing has ended, either with a notice on its page or
     /// by redirecting to some other page.
     case ended(redirect: URL?)
@@ -12,15 +13,15 @@ public enum PageReading: Equatable {
     /// Two readings are the same version of the listing when their fingerprints match.
     var fingerprint: String {
         switch self {
-        case .listing(_, let fields):
-            return SHA256.hash(data: fields).map { String(format: "%02x", $0) }.joined()
+        case .listing(_, let fields, let fingerprint):
+            return fingerprint ?? Self.hash(fields)
         case .ended:
             return "ended"
         }
     }
 
     var fields: Data? {
-        if case .listing(_, let fields) = self { return fields }
+        if case .listing(_, let fields, _) = self { return fields }
         return nil
     }
 
@@ -37,7 +38,18 @@ public enum PageReading: Equatable {
               let title = listing["title"] as? String, !title.isEmpty,
               let fields = try? JSONSerialization.data(withJSONObject: listing, options: [.sortedKeys])
         else { return nil }
-        return .listing(title: title, fields: fields)
+        // MercadoLibre's full photo gallery takes a second request that can fail
+        // on one check and not the next, so it is kept but never compared.
+        var compared = listing
+        compared["gallery"] = nil
+        guard let comparedFields = try? JSONSerialization.data(withJSONObject: compared, options: [.sortedKeys]) else {
+            return nil
+        }
+        return .listing(title: title, fields: fields, fingerprint: hash(comparedFields))
+    }
+
+    private static func hash(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 }
 

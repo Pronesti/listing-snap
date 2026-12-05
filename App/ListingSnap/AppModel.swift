@@ -129,7 +129,7 @@ final class AppModel {
             do {
                 try await checker.run { listing, check in
                     reload()
-                    if check.fields != nil { savePhotos(of: listing) }
+                    if check.outcome != .failed { savePhotos(of: listing) }
                     if check.outcome == .changed { notify(listing) }
                 }
             } catch {

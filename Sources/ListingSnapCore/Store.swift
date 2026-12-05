@@ -174,6 +174,10 @@ public final class Store {
         )
     }
 
+    func replaceFields(of check: Check, with fields: Data) throws {
+        try run("UPDATE checks SET fields = ? WHERE id = ?", [String(decoding: fields, as: UTF8.self), check.id])
+    }
+
     func recordUnchanged(_ listing: Listing, at date: Date) throws {
         try run(
             "INSERT INTO checks (listing_id, checked_at, outcome) VALUES (?, ?, 'unchanged')",

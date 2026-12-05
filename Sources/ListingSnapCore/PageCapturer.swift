@@ -145,18 +145,21 @@ final class PageCapturer: NSObject, WKNavigationDelegate {
     /// Parts of these pages render late, so the fields count only once two
     /// consecutive reads agree.
     private func readFieldsWhenSettled() async throws -> PageReading {
-        var previous = await readFields()
+        // Fetched once: the extractor runs several times below.
+        let gallery = address.site == .mercadolibre ? await js(Extractors.mercadolibreGallery) as? [String] : nil
+        var previous = await readFields(gallery: gallery)
         for _ in 0..<10 {
             try await Task.sleep(for: .seconds(0.7))
-            let current = await readFields()
+            let current = await readFields(gallery: gallery)
             if let current, current == previous { return current }
             previous = current
         }
         throw previous == nil ? CheckFailure.unreadable : CheckFailure.unstable
     }
 
-    private func readFields() async -> PageReading? {
-        guard let json = await js(address.site.extractor) as? String else { return nil }
+    private func readFields(gallery: [String]?) async -> PageReading? {
+        let args: [String: Any] = ["gallery": gallery ?? NSNull()]
+        guard let json = await js(address.site.extractor, args: args) as? String else { return nil }
         return PageReading.listing(fromExtractor: json)
     }
 

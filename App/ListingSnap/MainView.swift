@@ -4,6 +4,8 @@ import SwiftUI
 struct MainView: View {
     @Bindable var model: AppModel
     @State private var isAdding = false
+    @State private var filter = ListingFilter()
+    @AppStorage("grouping") private var grouping = Grouping.none
 
     var body: some View {
         NavigationStack {
@@ -17,16 +19,37 @@ struct MainView: View {
                         Button("Add Listings") { isAdding = true }
                     }
                 } else {
-                    ScrollView {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 270), spacing: 20, alignment: .top)], spacing: 20) {
-                            ForEach(model.listings) { ListingCard(model: model, tracked: $0) }
+                    let shown = model.listings.filter(filter.matches)
+                    VStack(spacing: 0) {
+                        FilterBar(filter: $filter, listings: model.listings, shown: shown.count)
+                        if shown.isEmpty {
+                            ContentUnavailableView {
+                                Label("No Matching Listings", systemImage: "line.3.horizontal.decrease.circle")
+                            } description: {
+                                Text("None of your listings match these filters.")
+                            } actions: {
+                                Button("Clear Filters") { filter = ListingFilter() }
+                            }
+                        } else {
+                            grid(shown)
                         }
-                        .padding(20)
                     }
                 }
             }
             .navigationTitle("Listings")
+            .searchable(text: $filter.search, placement: .toolbar, prompt: "Address or title")
             .toolbar {
+                Menu {
+                    Picker("Group By", selection: $grouping) {
+                        ForEach(Grouping.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.inline)
+                } label: {
+                    Label(grouping == .none ? "Group by…" : "Grouped by \(grouping.rawValue)", systemImage: "rectangle.3.group")
+                        .labelStyle(.titleAndIcon)
+                }
+                .help("Group listings")
+
                 Button("Add Listings", systemImage: "plus") { isAdding = true }
                     .keyboardShortcut("n")
                     .help("Add listings")
@@ -37,11 +60,39 @@ struct MainView: View {
                 }
             }
         }
-        .frame(minWidth: 740, minHeight: 480)
+        .frame(minWidth: 760, minHeight: 480)
         .sheet(isPresented: $isAdding) { AddListings(model: model) }
         .alert("Something went wrong", isPresented: Binding(get: { model.error != nil }, set: { _ in model.error = nil })) {
         } message: {
             Text(model.error ?? "")
+        }
+    }
+}
+
+extension MainView {
+    private func grid(_ listings: [TrackedListing]) -> some View {
+        ScrollView {
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: 270), spacing: 20, alignment: .top)],
+                spacing: 20, pinnedViews: .sectionHeaders
+            ) {
+                ForEach(grouping.groups(of: listings)) { group in
+                    Section {
+                        ForEach(group.listings) { ListingCard(model: model, tracked: $0) }
+                    } header: {
+                        if grouping != .none {
+                            HStack(alignment: .firstTextBaseline) {
+                                Text(group.name).font(.title2.bold())
+                                Text("\(group.listings.count)").foregroundStyle(.secondary)
+                                Spacer()
+                            }
+                            .padding(.vertical, 6)
+                            .background(.background)
+                        }
+                    }
+                }
+            }
+            .padding(20)
         }
     }
 }
@@ -69,6 +120,7 @@ private struct ListingCard: View {
                         }
                     }
                     .font(.callout)
+                    Text(tracked.factsLine ?? " ").foregroundStyle(.secondary)
                     Text(tracked.address)
                         .lineLimit(2, reservesSpace: true)
                         .multilineTextAlignment(.leading)

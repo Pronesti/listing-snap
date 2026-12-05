@@ -96,7 +96,11 @@ public final class Checker {
     ) async throws {
         guard try store.isTracked(listing) else { return }
         let current = try store.currentVersion(of: listing)
-        if current?.fingerprint == reading.fingerprint {
+        if let current, current.fingerprint == reading.fingerprint {
+            // Same version, but its photo gallery may be new or newly available.
+            if let fields = reading.fields, fields != current.fields, ListingDetails(fields: fields).hasGallery {
+                try store.replaceFields(of: current, with: fields)
+            }
             try store.recordUnchanged(listing, at: date)
             return
         }
@@ -105,7 +109,7 @@ public final class Checker {
         // The user may have removed the listing while the screenshot was being taken.
         guard try store.isTracked(listing) else { return }
         try store.recordVersion(reading, png: png, of: listing, outcome: current == nil ? .first : .changed, at: date)
-        if case .listing(let title, _) = reading { try store.setTitle(title, of: listing) }
+        if case .listing(let title, _, _) = reading { try store.setTitle(title, of: listing) }
     }
 
     /// Listings with no successful check today, leaving out those that failed recently.

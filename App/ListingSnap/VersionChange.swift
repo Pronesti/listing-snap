@@ -25,6 +25,8 @@ struct VersionChange: Identifiable {
             let parts = change.field.split(separator: ".", maxSplits: 1).map(String.init)
             // Covered by the price above, or a repeat of another field.
             if ["price", "currency", "prices", "priceData", "structured"].contains(parts[0]), !changes.isEmpty { continue }
+            // Never compared, so it can differ without the listing changing.
+            if parts[0] == "gallery" { continue }
             // Lists of image addresses mean nothing to a reader.
             let isPhotos = parts[0] == "photos"
             changes.append(VersionChange(
