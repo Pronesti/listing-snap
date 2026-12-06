@@ -68,6 +68,39 @@ The facts come from what each site states, read the same way for both: MercadoLi
 
 Removing a listing in the app deletes its photos and history, and moves its screenshots to the Trash.
 
+## MCP for Claude and Codex
+
+Build and install the local MCP executable from the repository root:
+
+```sh
+swift build -c release --product ListingSnapMCP
+mkdir -p "$HOME/.local/bin"
+install -m 755 "$(swift build -c release --show-bin-path)/ListingSnapMCP" "$HOME/.local/bin/ListingSnapMCP"
+```
+
+Register the stdio server with either client:
+
+```sh
+claude mcp add --scope user --transport stdio listing-snap -- "$HOME/.local/bin/ListingSnapMCP"
+codex mcp add listing-snap -- "$HOME/.local/bin/ListingSnapMCP"
+```
+
+In Claude Desktop, add this entry under `mcpServers` in its developer configuration and restart Claude. Replace the path with the full path to the installed executable.
+
+```json
+{
+  "listing-snap": {
+    "command": "/Users/your-name/.local/bin/ListingSnapMCP"
+  }
+}
+```
+
+- `list_properties` returns tracked properties and their IDs.
+- `get_property` takes an ID and returns the latest saved details, status, and check history. For ended properties, it includes the last recorded details when available.
+- `add_property` takes a Zonaprop or MercadoLibre Argentina listing URL. Adding the same property again returns the existing record.
+
+The server uses the same local data as the app by default. Pass `--data /absolute/path/to/test-data` after the executable to use a separate store. The app picks up MCP additions within about a minute while running. It captures details through its regular checker. In manual mode, use **Check All Now** to capture them.
+
 ## Development
 
 | Task | Command |

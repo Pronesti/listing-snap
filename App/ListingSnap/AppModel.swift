@@ -80,6 +80,7 @@ final class AppModel {
             // Gives the network monitor time for its first answer.
             try await Task.sleep(for: .seconds(2))
             while true {
+                refreshTrackedListings()
                 checkDue()
                 await refreshNotificationStatus()
                 try await Task.sleep(for: Self.dueInterval)
@@ -112,6 +113,12 @@ final class AppModel {
         attempt { try store.remove(listing) }
         if selection == listing.id { selection = nil }
         reload()
+    }
+
+    private func refreshTrackedListings() {
+        attempt {
+            if try store.listings() != listings.map(\.listing) { reload() }
+        }
     }
 
     private func reload() {

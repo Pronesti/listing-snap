@@ -20,6 +20,11 @@ let package = Package(
             dependencies: ["ListingSnapCore"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
+        .executableTarget(
+            name: "ListingSnapMCP",
+            dependencies: ["ListingSnapCore"],
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
         .testTarget(
             name: "ListingSnapCoreTests",
             dependencies: ["ListingSnapCore"],
