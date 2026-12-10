@@ -18,8 +18,44 @@ enum PhotoFile {
         return (try? data.write(to: file, options: .atomic)) == nil ? nil : file
     }
 
-    /// Decodes an image no larger than it will be shown.
+    /// Decodes an image no larger than it will be shown, once per file and size.
     nonisolated static func thumbnail(of file: URL, maxPixels: Int) async -> CGImage? {
+        await ThumbnailCache.shared.image(of: file, maxPixels: maxPixels)
+    }
+}
+
+/// Decoded thumbnails, so a view that is created again shows its image without
+/// decoding the file again. The files never change once written: screenshots and
+/// photos each get a new name.
+private actor ThumbnailCache {
+    static let shared = ThumbnailCache()
+
+    private let images: NSCache<NSString, CGImage> = {
+        let cache = NSCache<NSString, CGImage>()
+        cache.totalCostLimit = 256 * 1024 * 1024
+        return cache
+    }()
+    /// Decodes in progress, so views asking for the same image share one.
+    private var decoding: [String: Task<CGImage?, Never>] = [:]
+
+    func image(of file: URL, maxPixels: Int) async -> CGImage? {
+        let key = "\(maxPixels):\(file.path)"
+        if let image = images.object(forKey: key as NSString) { return image }
+        if let task = decoding[key] { return await task.value }
+
+        // Detached, so decodes run in parallel instead of one at a time on this actor.
+        // It finishes even if the view that asked is gone, and the next view gets the result.
+        let task = Task.detached(priority: .userInitiated) { Self.decode(file, maxPixels: maxPixels) }
+        decoding[key] = task
+        let image = await task.value
+        decoding[key] = nil
+        if let image {
+            images.setObject(image, forKey: key as NSString, cost: image.bytesPerRow * image.height)
+        }
+        return image
+    }
+
+    private static func decode(_ file: URL, maxPixels: Int) -> CGImage? {
         guard let source = CGImageSourceCreateWithURL(file as CFURL, nil) else { return nil }
         return CGImageSourceCreateThumbnailAtIndex(source, 0, [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
