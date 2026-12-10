@@ -50,7 +50,9 @@ struct ListingDetail: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("History").font(.title2.bold())
             if tracked.checks.isEmpty { Text("Not checked yet.").foregroundStyle(.secondary) }
-            LazyVStack(spacing: 8) {
+            // Not lazy: with a tall screenshot row at the bottom edge, a LazyVStack kept
+            // creating and discarding that row, and each new one decoded the screenshot again.
+            VStack(spacing: 8) {
                 ForEach(tracked.checks) { check in
                     Divider()
                     CheckRow(check: check, changes: changes(in: check), image: model.store.imageURL(of: check))
