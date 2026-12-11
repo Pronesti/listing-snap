@@ -128,7 +128,7 @@ extension TrackedListing {
     }
 
     var pricePerArea: Double? {
-        guard let amount = details?.price?.amount, let area = facts?.totalArea, area > 0 else { return nil }
+        guard let amount = details?.price?.amount, let area = facts?.coveredArea, area > 0 else { return nil }
         return amount / area
     }
 }

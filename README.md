@@ -47,7 +47,7 @@ A count such as "8 of 12" shows how many listings match; **Clear** removes every
 
 Both choices are remembered.
 
-The facts come from what each site states, read the same way for both: MercadoLibre's characteristics table and Zonaprop's feature list. Price per m² uses the total area.
+The facts come from what each site states, read the same way for both: MercadoLibre's characteristics table and Zonaprop's feature list. Price per m² uses the covered area; listings that state no covered area show none.
 
 ## How checking works
 
