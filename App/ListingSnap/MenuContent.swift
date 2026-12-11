@@ -11,6 +11,8 @@ struct MenuContent: View {
         Button("Check All Now") { model.checkNow(model.listings.map(\.listing)) }
             .disabled(model.listings.isEmpty)
         Divider()
+        Button("Add Listing from Clipboard") { model.addFromClipboard() }
+        Divider()
         Picker("Check Listings", selection: $model.schedule) {
             ForEach(CheckSchedule.allCases) { Text($0.name).tag($0) }
         }

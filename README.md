@@ -20,7 +20,7 @@ The app is signed for this Mac only, without a developer certificate, so it isn'
 ## First run
 
 1. Open ListingSnap from `~/Applications` or Spotlight. A house icon appears in the menu bar; the app has no Dock icon.
-2. Click **+** and paste listing URLs, one per line. Each new listing is checked right away.
+2. Click **+** and paste listing URLs, one per line. Each new listing is checked right away. Or copy a listing's URL in your browser and choose **Add Listing from Clipboard** in the menu-bar menu.
 3. In the menu-bar menu, turn on **Start at Login**, so daily checks continue after a restart.
 4. Allow notifications when macOS asks, so you hear about changes. If you missed the prompt, the menu shows **Notifications Are Off…**, which opens System Settings.
 

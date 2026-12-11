@@ -109,6 +109,22 @@ final class AppModel {
         }
     }
 
+    /// Adds every listing address on the clipboard, e.g. one copied from the browser.
+    func addFromClipboard() {
+        let text = NSPasteboard.general.string(forType: .string) ?? ""
+        let addresses = text.components(separatedBy: .whitespacesAndNewlines).compactMap(ListingAddress.init)
+        guard !addresses.isEmpty else {
+            // An alert of its own, since the window, which shows errors, may be closed.
+            NSApp.activate(ignoringOtherApps: true)
+            let alert = NSAlert()
+            alert.messageText = "No listing on the clipboard"
+            alert.informativeText = "Copy the address of a Zonaprop or MercadoLibre listing's page, then try again."
+            alert.runModal()
+            return
+        }
+        add(addresses)
+    }
+
     func remove(_ listing: Listing) {
         attempt { try store.remove(listing) }
         if selection == listing.id { selection = nil }
