@@ -114,15 +114,47 @@ final class AppModel {
         let text = NSPasteboard.general.string(forType: .string) ?? ""
         let addresses = text.components(separatedBy: .whitespacesAndNewlines).compactMap(ListingAddress.init)
         guard !addresses.isEmpty else {
-            // An alert of its own, since the window, which shows errors, may be closed.
-            NSApp.activate(ignoringOtherApps: true)
-            let alert = NSAlert()
-            alert.messageText = "No listing on the clipboard"
-            alert.informativeText = "Copy the address of a Zonaprop or MercadoLibre listing's page, then try again."
-            alert.runModal()
+            announce("No listing on the clipboard",
+                     "Copy the address of a Zonaprop or MercadoLibre listing's page, then try again.")
             return
         }
+        let tracked = Set(listings.map(\.listing.address.key))
+        let newCount = Set(addresses.map(\.key)).subtracting(tracked).count
         add(addresses)
+        // Clicking the notification opens the listing when there's just one.
+        let only = addresses.count == 1 ? listings.first { $0.listing.address.key == addresses[0].key }?.id : nil
+        switch newCount {
+        case 0:
+            announce(addresses.count == 1 ? "Already tracked" : "All already tracked",
+                     addresses.count == 1 ? "You're already tracking this listing." : "You're already tracking these listings.",
+                     listing: only)
+        case 1:
+            announce("Listing added", "It's being checked now.", listing: only)
+        default:
+            announce("\(newCount) listings added", "They're being checked now.")
+        }
+    }
+
+    /// Shows the result of an action taken from the menu, where the window, which shows
+    /// errors, may be closed. Falls back to an alert when notifications are off.
+    private func announce(_ title: String, _ body: String, listing: Listing.ID? = nil) {
+        Task {
+            let center = UNUserNotificationCenter.current()
+            let allowed = (try? await center.requestAuthorization(options: [.alert])) ?? false
+            guard allowed else {
+                NSApp.activate(ignoringOtherApps: true)
+                let alert = NSAlert()
+                alert.messageText = title
+                alert.informativeText = body
+                alert.runModal()
+                return
+            }
+            let content = UNMutableNotificationContent()
+            content.title = title
+            content.body = body
+            if let listing { content.userInfo = ["listing": listing] }
+            try? await center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+        }
     }
 
     func remove(_ listing: Listing) {
